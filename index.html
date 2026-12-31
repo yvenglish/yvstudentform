@@ -235,6 +235,19 @@ legend{font-size:clamp(1.6rem,3vw,2.1rem);font-weight:700;line-height:1.15;paddi
 button:focus-visible,a:focus-visible{outline:3px solid var(--lavender);outline-offset:3px}
 footer{text-align:center;font-size:.75rem;color:var(--muted);margin:0 20px 30px;letter-spacing:.09em}
 
+
+/* Endereço opcional para presentes da YV. */
+.gift-section{margin-top:26px;padding:23px 20px 8px;background:var(--paper);border:1px solid var(--line);border-radius:20px}
+.gift-section .sub-legend{margin:0 0 8px}
+.gift-section .hint{font-size:.9rem;margin-bottom:14px}
+.gift-toggle{display:flex;align-items:flex-start;gap:11px;cursor:pointer;font-size:.92rem;font-weight:600;line-height:1.5;padding:12px 13px;border:1.5px solid var(--line);border-radius:14px;background:white;margin-bottom:16px}
+.gift-toggle input{margin:3px 0 0;accent-color:var(--dark);width:18px;height:18px;flex:none}
+.gift-toggle:has(input:checked){border-color:var(--lavender)}
+.cep-status{margin:-4px 0 14px;color:var(--muted);font-size:.84rem;line-height:1.4}.cep-status[data-kind="success"]{color:#25734b}.cep-status[data-kind="error"]{color:var(--danger)}
+.address-fields{border:0;padding:0;margin:0;min-width:0}
+.address-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.address-grid .wide{grid-column:1/-1}
+@media (max-width:560px){.gift-section{padding:19px 14px 6px}.address-grid{grid-template-columns:1fr}.gift-toggle{font-size:.9rem}}
 </style>
 </head>
 <body>
@@ -281,6 +294,27 @@ footer{text-align:center;font-size:.75rem;color:var(--muted);margin:0 20px 30px;
           <label class="field"><span>Livros e leituras <small>(opcional)</small></span><textarea name="livros" maxlength="500" rows="2" placeholder="Algum livro, autor ou gênero favorito?"></textarea></label>
           <label class="field"><span>Hobbies e interesses <small>(opcional)</small></span><textarea name="hobbies" maxlength="500" rows="2" placeholder="Música, esportes, culinária, viagens…"></textarea></label>
           <label class="field"><span>Sobre o que você gosta de conversar? <small>(opcional)</small></span><textarea name="temas" maxlength="500" rows="2" placeholder="Temas que despertem sua curiosidade"></textarea></label>
+          <section class="gift-section" aria-labelledby="gift-heading">
+            <h2 class="sub-legend" id="gift-heading">Uma surpresa da YV 💜</h2>
+            <p class="hint">Queremos poder enviar pequenos presentes ao longo da sua jornada. Se desejar recebê-los, informe seu endereço de entrega.</p>
+            <label class="gift-toggle"><input type="checkbox" id="gift-optin" aria-controls="address-fields" aria-expanded="false"> <span>Quero receber surpresas da YV <small class="optional">(opcional)</small></span></label>
+            <fieldset class="address-fields" id="address-fields" aria-label="Endereço de entrega" hidden disabled>
+              <div class="address-grid">
+                <label class="field wide"><span>País</span><input id="gift-country" name="endereco_pais" autocomplete="country-name" type="text" maxlength="100" placeholder="Ex.: Brasil, Portugal, Estados Unidos" list="gift-country-options" required></label>
+                <datalist id="gift-country-options"><option value="Brasil"><option value="Portugal"><option value="Estados Unidos"><option value="Reino Unido"><option value="Espanha"><option value="Canadá"><option value="Irlanda"><option value="França"><option value="Alemanha"></datalist>
+                <label class="field"><span>CEP / código postal</span><input id="gift-postal" name="endereco_cep" autocomplete="postal-code" type="text" maxlength="20" placeholder="Ex.: 00000-000" required></label>
+                <p id="cep-status" class="cep-status wide" role="status" aria-live="polite" hidden></p>
+                <label class="field"><span>Estado / região</span><input name="endereco_estado" autocomplete="address-level1" type="text" maxlength="100" placeholder="Ex.: Rio de Janeiro"></label>
+                <label class="field wide"><span>Rua / endereço</span><input name="endereco_rua" autocomplete="address-line1" type="text" maxlength="180" placeholder="Nome da rua, avenida ou equivalente" required></label>
+                <label class="field"><span>Número</span><input name="endereco_numero" type="text" maxlength="30" placeholder="Ex.: 123 ou s/n" required></label>
+                <label class="field"><span>Complemento <small>(opcional)</small></span><input name="endereco_complemento" autocomplete="address-line2" type="text" maxlength="120" placeholder="Apto., bloco, casa…"></label>
+                <label class="field"><span>Bairro / distrito <small>(opcional)</small></span><input name="endereco_bairro" autocomplete="address-level3" type="text" maxlength="120" placeholder="Bairro ou distrito"></label>
+                <label class="field"><span>Cidade</span><input name="endereco_cidade" autocomplete="address-level2" type="text" maxlength="120" placeholder="Sua cidade" required></label>
+              </div>
+              <p class="privacy">🔒 O endereço será usado somente para entrega de presentes da YV. Para endereços brasileiros, consultamos apenas o CEP no ViaCEP para facilitar o preenchimento. Você pode optar por não informar o endereço.</p>
+            </fieldset>
+          </section>
+
         </fieldset>
         <p id="error" class="error" role="alert" aria-live="assertive" hidden></p>
         <div class="actions">
@@ -309,6 +343,80 @@ footer{text-align:center;font-size:.75rem;color:var(--muted);margin:0 20px 30px;
       const today=new Date(); const localToday=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
       birth.max=localToday;
       let step=1, sending=false;
+      const giftOptin=document.getElementById('gift-optin'), addressFields=document.getElementById('address-fields');
+      const country=document.getElementById('gift-country'), postal=document.getElementById('gift-postal');
+      const isBrazil=()=>/^(brasil|brazil|br)$/i.test(country.value.trim());
+
+      const cepStatus=document.getElementById('cep-status');
+      const lookupFields={endereco_rua:'logradouro',endereco_bairro:'bairro',endereco_cidade:'localidade',endereco_estado:'uf'};
+      const autoValues=new Map();
+      let cepTimer=null,cepRequest=0,activeController=null,lastLookup='';
+      const showCepStatus=(message='',kind='')=>{cepStatus.textContent=message;cepStatus.hidden=!message;cepStatus.dataset.kind=kind};
+      const stopLookup=()=>{
+        clearTimeout(cepTimer);cepTimer=null;cepRequest++;
+        if(activeController){activeController.abort();activeController=null}
+        lastLookup='';
+      };
+      const clearAutofilled=()=>{
+        for(const [field,value] of autoValues){if(field.value===value)field.value=''}
+        autoValues.clear();
+      };
+      const cepDigits=()=>postal.value.replace(/[-\s]/g,'');
+      const lookupCep=async()=>{
+        const cep=cepDigits();
+        if(!giftOptin.checked||!isBrazil()||!/^\d{8}$/.test(cep))return;
+        if(cep===lastLookup)return;
+        lastLookup=cep;const token=++cepRequest;
+        const controller=new AbortController();activeController=controller;
+        const timeout=setTimeout(()=>controller.abort(),6500);
+        showCepStatus('Buscando endereço…');
+        try{
+          const response=await fetch('https://viacep.com.br/ws/'+cep+'/json/',{signal:controller.signal,referrerPolicy:'no-referrer'});
+          if(!response.ok)throw new Error('CEP indisponível');
+          const result=await response.json();
+          if(token!==cepRequest||!giftOptin.checked||!isBrazil()||cepDigits()!==cep)return;
+          if(result.erro){showCepStatus('CEP não encontrado. Confira o número ou preencha o endereço manualmente.','error');return}
+          for(const [name,key] of Object.entries(lookupFields)){
+            const field=addressFields.querySelector('[name="'+name+'"]');
+            const value=String(result[key]||'').trim();
+            if(value&&(!field.value.trim()||field.value===autoValues.get(field))){field.value=value;autoValues.set(field,value)}
+          }
+          postal.value=cep.slice(0,5)+'-'+cep.slice(5);
+          showCepStatus(result.logradouro?'Endereço encontrado! Confira os dados e informe o número.':'CEP encontrado. Informe a rua e o número.','success');
+        }catch(error){
+          if(token===cepRequest){lastLookup='';showCepStatus('Não foi possível consultar o CEP. Você pode preencher o endereço manualmente.','error')}
+        }finally{clearTimeout(timeout);if(activeController===controller)activeController=null}
+      };
+      const scheduleCep=()=>{
+        const cep=cepDigits();
+        if(cep!==lastLookup||!isBrazil()){
+          stopLookup();clearAutofilled();showCepStatus();
+        }
+        if(giftOptin.checked&&isBrazil()&&/^\d{8}$/.test(cep)&&cep!==lastLookup){
+          cepTimer=setTimeout(lookupCep,350);
+        }
+      };
+      const syncAddress=()=>{
+        addressFields.hidden=!giftOptin.checked;addressFields.disabled=!giftOptin.checked;
+        giftOptin.setAttribute('aria-expanded',String(giftOptin.checked));
+        if(!giftOptin.checked){stopLookup();showCepStatus()}
+        else scheduleCep();
+      };
+      giftOptin.addEventListener('change',syncAddress);
+      country.addEventListener('input',scheduleCep);
+      postal.addEventListener('input',scheduleCep);
+      postal.addEventListener('blur',()=>{clearTimeout(cepTimer);lookupCep()});
+      const validateAddress=()=>{
+        if(!giftOptin.checked)return true;
+        for(const field of addressFields.querySelectorAll('input')){
+          field.value=field.value.trim();
+          if(field.required&&!field.value){showError('Preencha os campos obrigatórios do endereço ou desmarque a opção de receber surpresas.',field);return false;}
+        }
+        if(isBrazil()&&!/^\d{5}-?\d{3}$/.test(postal.value)){
+          showError('Informe um CEP brasileiro válido (8 dígitos).',postal);return false;
+        }
+        return true;
+      };
       const clearError=()=>{err.hidden=true;err.textContent='';form.querySelectorAll('[aria-invalid]').forEach(el=>el.removeAttribute('aria-invalid'))};
       const showError=(msg,field)=>{err.textContent=msg;err.hidden=false;if(field){field.setAttribute('aria-invalid','true');field.focus();}};
       const validate=()=>{
@@ -334,10 +442,17 @@ footer{text-align:center;font-size:.75rem;color:var(--muted);margin:0 20px 30px;
         e.preventDefault();if(sending)return;
         if(step===1){if(validate())go(2);return}
         if(!validate()){go(1,false);validate();return}
-        if(!form.reportValidity())return;
+        if(!validateAddress()||!form.reportValidity())return;
         const data=Object.fromEntries(new FormData(form));
         for(const k of ['nome_completo','email','series_e_filmes','livros','hobbies','temas']) data[k]=String(data[k]||'').trim();
         data.data_de_nascimento=birth.value.split('-').reverse().join('/');
+        if(giftOptin.checked){
+          data.receber_presentes='Sim';
+          if(isBrazil())data.endereco_cep=postal.value.replace(/[^0-9]/g,'').replace(/^(\d{5})(\d{3})$/,'$1-$2');
+        }else{
+          data.receber_presentes='Não';
+          for(const key of Object.keys(data))if(key.startsWith('endereco_'))delete data[key];
+        }
         if(data.botcheck)return;
         // Use the existing YV submission integration. No learner data is stored locally or committed to the repository.
         const label=submit.textContent;sending=true;submit.disabled=true;back.disabled=true;submit.textContent='Enviando…';
@@ -345,14 +460,14 @@ footer{text-align:center;font-size:.75rem;color:var(--muted);margin:0 20px 30px;
           const response=await fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data)});
           const result=await response.json().catch(()=>({}));
           if(!response.ok||result.success!==true)throw new Error('Falha no envio');
-          form.reset();form.hidden=true;
+          stopLookup();autoValues.clear();form.reset();syncAddress();form.hidden=true;
           const success=document.getElementById('success');success.hidden=false;success.focus({preventScroll:true});success.scrollIntoView({block:'start'});
         }catch(error){
           showError('Não foi possível enviar o cadastro. Confira sua conexão e tente novamente. Seus dados continuam no formulário.');
           sending=false;submit.disabled=false;back.disabled=false;submit.textContent=label;
         }
       });
-      go(1,false);
+      syncAddress();go(1,false);
     })();
   </script>
 </body>
